@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Panel de Agentes</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #0f0f0f;
+      color: #e0e0e0;
+      padding: 30px;
+    }
+
+    h1 {
+      color: #00ffc8;
+      margin-bottom: 10px;
+    }
+
+    a {
+      color: #00ffc8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 25px;
+      background-color: #1e1e1e;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 15px rgba(0, 255, 200, 0.1);
+    }
+
+    th, td {
+      padding: 14px;
+      text-align: left;
+      border-bottom: 1px solid #2e2e2e;
+    }
+
+    th {
+      background-color: #00ffc8;
+      color: #000;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    tr:hover {
+      background-color: #2a2a2a;
+    }
+
+    .active-true {
+      color: #00ff7f;
+      font-weight: bold;
+    }
+
+    .active-false {
+      color: #ff4c4c;
+      font-weight: bold;
+    }
+
+    button {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background-color: #00ffc8;
+      color: #000;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    button:hover {
+      background-color: #00e6b3;
+    }
+
+    .api-key {
+      font-family: monospace;
+      font-size: 12px;
+      color: #cccccc;
+    }
+  </style>
+</head>
+<body>
+  <h1>📡 Panel de Agentes</h1>
+  <a href="/">← Volver al dashboard</a>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Hostname</th>
+        <th>Estado</th>
+        <th>Reportes enviados</th>
+        <th>Última Actividad</th>
+        <th>API Key</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="agentTableBody"></tbody>
+  </table>
+
+  <script>
+    async function loadAgents() {
+      try {
+        const res = await fetch("/api/agents");
+        const data = await res.json();
+        const tbody = document.getElementById("agentTableBody");
+        tbody.innerHTML = "";
+
+        data.forEach((agent) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${agent.hostname}</td>
+            <td class="${agent.active ? "active-true" : "active-false"}">
+              ${agent.active ? "Activo" : "Inactivo"}
+            </td>
+            <td>${agent.report_count}</td>
+            <td>${agent.last_activity || "Sin actividad"}</td>
+            <td class="api-key">${agent.api_key?.substring(0, 12)}...</td>
+            <td>
+              <button onclick="toggleAgent(${agent.id})">
+                ${agent.active ? "Desactivar" : "Activar"}
+              </button>
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
+      } catch (error) {
+        console.error("Error al cargar agentes:", error);
+        alert("No se pudieron cargar los agentes.");
+      }
+    }
+
+    async function toggleAgent(id) {
+      try {
+        await fetch(`/api/agents/${id}/toggle`, { method: "POST" });
+        loadAgents();
+      } catch (error) {
+        alert("No se pudo cambiar el estado del agente.");
+      }
+    }
+
+    loadAgents();
+  </script>
+</body>
+</html>

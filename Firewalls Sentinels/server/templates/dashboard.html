@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard de Reportes</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background-color: #0f0f0f;
+      color: #e0e0e0;
+      padding: 30px;
+    }
+
+    h1 {
+      color: #00ffc8;
+      margin-bottom: 10px;
+    }
+
+    a {
+      color: #00ffc8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .filters {
+      margin: 20px 0;
+    }
+
+    .filters input,
+    .filters select {
+      padding: 8px;
+      border-radius: 5px;
+      border: 1px solid #555;
+      background-color: #1a1a1a;
+      color: #fff;
+      margin-right: 10px;
+    }
+
+    button {
+      background-color: #00ffc8;
+      color: #000;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #00d9b4;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 25px;
+      background-color: #1e1e1e;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 15px rgba(0, 255, 200, 0.1);
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #2e2e2e;
+    }
+
+    th {
+      background-color: #00ffc8;
+      color: #000;
+      font-size: 14px;
+    }
+
+    tr:hover {
+      background-color: #2a2a2a;
+    }
+
+    .yes {
+      color: #00ff7f;
+      font-weight: bold;
+    }
+
+    .no {
+      color: #ff4c4c;
+      font-weight: bold;
+    }
+
+    .no-data {
+      text-align: center;
+      padding: 20px;
+      color: #999;
+    }
+
+    .alerta {
+      display: none;
+      margin-top: 15px;
+      padding: 15px;
+      background-color: #ff4c4c;
+      color: white;
+      border-radius: 8px;
+      font-weight: bold;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <h1>📊 Dashboard de Reportes</h1>
+
+  <div id="alertaMalware" class="alerta">
+    🚨 ¡Se han detectado amenazas activas!
+  </div>
+
+  <a href="/agents">→ Ver Agentes Registrados</a>
+
+  <div class="filters">
+    <input type="text" id="search" placeholder="Buscar por hostname, archivo, firma...">
+    <select id="threatFilter">
+      <option value="">Amenazas (todas)</option>
+      <option value="true">Solo amenazas</option>
+      <option value="false">Solo archivos limpios</option>
+    </select>
+    <select id="quarantineFilter">
+      <option value="">Cuarentena (todos)</option>
+      <option value="true">Solo en cuarentena</option>
+      <option value="false">Sin cuarentena</option>
+    </select>
+    <button onclick="loadReports()">🔍 Filtrar</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Hostname</th>
+        <th>Archivo</th>
+        <th>Detección</th>
+        <th>Firma</th>
+        <th>Cuarentena</th>
+      </tr>
+    </thead>
+    <tbody id="reportTableBody">
+      <tr><td colspan="6" class="no-data">Cargando datos...</td></tr>
+    </tbody>
+  </table>
+
+  <audio id="alertaAudio" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
+
+  <script>
+    async function loadReports() {
+      const search = document.getElementById('search').value;
+      const threat = document.getElementById('threatFilter').value;
+      const quarantine = document.getElementById('quarantineFilter').value;
+
+      const params = new URLSearchParams();
+      if (search) params.append('search', search);
+      if (threat) params.append('threat', threat);
+      if (quarantine) params.append('quarantine', quarantine);
+
+      try {
+        const res = await fetch(`/api/reports?${params.toString()}`);
+        const data = await res.json();
+        const tbody = document.getElementById('reportTableBody');
+        tbody.innerHTML = "";
+        let hayAmenazas = false;
+
+        if (data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="no-data">Sin resultados.</td></tr>`;
+        } else {
+          data.forEach(report => {
+            if (report.threat_detected) hayAmenazas = true;
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+              <td>${report.timestamp}</td>
+              <td>${report.hostname}</td>
+              <td>${report.file_path}</td>
+              <td class="${report.threat_detected ? 'yes' : 'no'}">
+                ${report.threat_detected ? '⚠️ Sí' : '✔️ No'}
+              </td>
+              <td>${report.signature}</td>
+              <td class="${report.quarantined ? 'yes' : 'no'}">
+                ${report.quarantined ? '🛑 Sí' : 'No'}
+              </td>
+            `;
+            tbody.appendChild(row);
+          });
+        }
+
+        const alerta = document.getElementById("alertaMalware");
+        if (hayAmenazas) {
+          alerta.style.display = "block";
+          reproducirSonido();
+        } else {
+          alerta.style.display = "none";
+        }
+
+      } catch (err) {
+        console.error("Error al cargar reportes:", err);
+        alert("Error al obtener reportes.");
+      }
+    }
+
+    function reproducirSonido() {
+      const audio = document.getElementById("alertaAudio");
+      audio.play().catch((e) => {
+        console.warn("No se pudo reproducir el sonido:", e);
+      });
+    }
+
+    loadReports();
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+
+Flask
+Flask-Login
+Flask-SQLAlchemy
+Werkzeug
+yara-python
+requests
+psycopg2-binary
+flask-migrate
